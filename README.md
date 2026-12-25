@@ -1,37 +1,43 @@
 # Tiny Space Widgets
 
 Ultra-lightweight native **pure C + Win32** desktop customization suite for Windows 10/11.
-Zero runtimes, zero Electron, zero WebView—just 3 tiny standalone executables totaling **77 KB on disk** and **~3 MB RAM**.
+Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables totaling **151.5 KB on disk** and **7.44 MB Working Set RAM**.
+
+![Tiny Space Widgets Preview](preview.jpg)
 
 ## Included Components
 - **`tiny_widgets.exe` (`TASKS`)** — Transparent floating task list using `Space Grotesk`, crisp antialiased SDF circles, inline transparent typing (`+`), strike-out & slide-up completion animation, drag-to-reorder, resize, and **Lock Position**.
 - **`tiny_pet.exe` (Robot Pet)** — 60 FPS SDF mini-robot with gravity, real throw velocity physics, cursor-tracking eyes, hover & wake-up waves, hazy pink blush toggle, 5 color themes, dangling-leg sitting, fullscreen/maximized/idle sleep, and mini fireworks celebration on task completion.
 - **`tiny_stars.exe` (Twinkles & Meteors)** — Click-through twinkling stars mapped to the included space-shuttle wallpaper + diagonal shooting stars pinned behind all windows.
+- **`tiny_time.exe` (Stylised Clock)** — Transparent clock with **5 styles** (**Outline Only**, **Crisp Accent**, **Minimal Solid**, **Dual-Tone**, **Tech Monospace**), **5 color themes**, resize, and **Lock Position**.
+- **`tiny_cal.exe` (Calendar)** — Minimal transparent month grid with today in a centered **SDF cyan circle**, `< / >` month switching, resize, and **Lock Position**.
+- **`tiny_viz.exe` (Audio Visualizer)** — Real **Windows Core Audio (`IAudioMeterInformation`)** live peak-meter equalizer with **Bottom Bars / Mirror Wave** modes and resize.
+- **`tiny_metrics.exe` (System Metrics)** — Live **CPU %**, **GPU % + GPU Temp (°C)** via `nvml.dll`, and **RAM (`used/totalG  %`)** with hairline cyan progress bars and resize.
 - **`wallpaper.jpg`** — Minimalist space-shuttle wallpaper automatically applied by `Install.bat`.
 
 ## Measured Resource & Battery Footprint
-*(Measured live over a 5-second sample on Windows 11)*
+*(Measured live over a 5-second sample on Windows 11 with all 7 running)*
 
 | Component | Working Set RAM | Private RAM | CPU (1 Core) | Threads | Handles | Binary Size |
 |---|---|---|---|---|---|---|
-| `tiny_widgets.exe` (`TASKS`) | `0.51 MB` | `2.16 MB` | **`0.00%`** | 5 | 158 | `25.5 KB` |
-| `tiny_pet.exe` (Robot Pet) | `1.02 MB` | `1.98 MB` | **`1.25%`** | 5 | 130 | `33.0 KB` |
-| `tiny_stars.exe` (Stars + Meteors) | `1.55 MB` | `1.96 MB` | **`1.25%`** | 5 | 130 | `18.5 KB` |
-| **Total** | **`3.08 MB`** | **`6.10 MB`** | **`2.50%`** | **15** | **418** | **`77.0 KB`** |
+| `tiny_widgets.exe` (`TASKS`) | `0.52 MB` | `2.17 MB` | `0.00%` | 5 | 158 | `25.5 KB` |
+| `tiny_pet.exe` (Robot Pet) | `1.02 MB` | `1.98 MB` | `0.00%` | 5 | 130 | `33.0 KB` |
+| `tiny_stars.exe` (Stars + Meteors) | `1.48 MB` | `1.97 MB` | `0.00%` | 5 | 130 | `18.5 KB` |
+| `tiny_time.exe` (Clock) | `1.12 MB` | `2.02 MB` | `0.00%` | 5 | 131 | `19.0 KB` |
+| `tiny_cal.exe` (Calendar) | `0.54 MB` | `2.02 MB` | `0.00%` | 5 | 131 | `20.5 KB` |
+| `tiny_viz.exe` (Visualizer) | `1.30 MB` | `2.33 MB` | `0.00%` | 5 | 176 | `16.5 KB` |
+| `tiny_metrics.exe` (System Metrics) | `1.46 MB` | `21.31 MB` | `0.00%` | 5 | 156 | `18.5 KB` |
+| **Total** | **`7.44 MB`** | **`33.80 MB`** | **`0.00%`** | **35** | **1,012** | **`151.5 KB`** |
 
-> **Battery impact:** Negligible — ~2.5% of a single CPU core (a fraction of 1% on modern multi-core laptops), zero GPU/3D rendering, and zero disk or network polling.
+> **Battery impact:** Negligible — near-zero idle CPU, zero GPU/3D rendering, zero disk or network polling. *(Most of `tiny_metrics.exe`'s private memory is NVIDIA's `nvml.dll` driver mapping.)*
 
 ## Quick Start (One-Click Install)
 1. Download or clone this repository anywhere on Windows 10/11.
 2. Double-click **`Install.bat`** — it automatically:
    - Sets **`wallpaper.jpg`** as your desktop wallpaper.
-   - Launches all 3 widgets immediately.
+   - Launches all 7 widgets immediately.
    - Creates a `TinyWidgets.lnk` Startup shortcut so everything auto-starts silently on login.
 3. To stop all widgets and remove auto-start, double-click **`Uninstall.bat`**.
 
-## Controls
-- **`TASKS`:** Click `+` to add inline (`Enter` to save, `Esc` to cancel), click circle to complete (triggers robot fireworks!), drag text to reorder, drag header to move, right-click for **Size**, **Lock Position**, and **Toggle Robot / Stars**.
-- **Robot Pet:** Drag & fling to throw, double-click to pet, right-click for **Sleep / Wake**, **Size**, **Blush Cheeks**, and **Color Theme**.
-
 ## Build from Source
-Run `build.bat` with `clang` (LLVM-MinGW) or `gcc` (MinGW).
+Run `build.bat` with `clang` (LLVM-MinGW).
