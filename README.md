@@ -3,7 +3,20 @@
 Ultra-lightweight native **pure C + Win32** desktop customization suite for Windows 10/11.
 Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables totaling **151.5 KB on disk** and **7.44 MB Working Set RAM**.
 
-![Tiny Space Widgets Preview](preview.jpg)
+![Tiny Space Widgets Preview](assets/preview.jpg)
+
+## Project Structure
+```text
+tiny-space-widgets/
+├── bin/                # Ready-to-run native Windows binaries (.exe)
+├── src/                # Pure C + Win32 source files (.c, .h)
+├── fonts/              # Bundled fonts (Space Grotesk, JetBrains Mono)
+├── assets/             # Wallpaper & preview screenshot
+├── Install.bat         # One-click install (sets wallpaper + starts + auto-start)
+├── Uninstall.bat       # Stops all widgets & removes auto-start
+├── launch_widgets.vbs  # Silent background launcher
+└── build.bat           # Rebuild all binaries with clang
+```
 
 ## Included Components
 - **`tiny_widgets.exe` (`TASKS`)** — Transparent floating task list using `Space Grotesk`, crisp antialiased SDF circles, inline transparent typing (`+`), strike-out & slide-up completion animation, drag-to-reorder, resize, and **Lock Position**.
@@ -13,7 +26,7 @@ Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables 
 - **`tiny_cal.exe` (Calendar)** — Minimal transparent month grid with today in a centered **SDF cyan circle**, `< / >` month switching, resize, and **Lock Position**.
 - **`tiny_viz.exe` (Audio Visualizer)** — Real **Windows Core Audio (`IAudioMeterInformation`)** live peak-meter equalizer with **Bottom Bars / Mirror Wave** modes and resize.
 - **`tiny_metrics.exe` (System Metrics)** — Live **CPU %**, **GPU % + GPU Temp (°C)** via `nvml.dll`, and **RAM (`used/totalG  %`)** with hairline cyan progress bars and resize.
-- **`wallpaper.jpg`** — Minimalist space-shuttle wallpaper automatically applied by `Install.bat`.
+- **`assets/wallpaper.jpg`** — Minimalist space-shuttle wallpaper automatically applied by `Install.bat`.
 
 ## Measured Resource & Battery Footprint
 *(Measured live over a 5-second sample on Windows 11 with all 7 running)*
@@ -33,10 +46,7 @@ Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables 
 
 ## Quick Start (One-Click Install)
 1. Download or clone this repository anywhere on Windows 10/11.
-2. Double-click **`Install.bat`** — it automatically:
-   - Sets **`wallpaper.jpg`** as your desktop wallpaper.
-   - Launches all 7 widgets immediately.
-   - Creates a `TinyWidgets.lnk` Startup shortcut so everything auto-starts silently on login.
+2. Double-click **`Install.bat`** — sets `assets/wallpaper.jpg`, launches all 7 widgets, and enables silent auto-start at login.
 3. To stop all widgets and remove auto-start, double-click **`Uninstall.bat`**.
 
 ## Build from Source
