@@ -1,7 +1,7 @@
 # Tiny Space Widgets
 
 Ultra-lightweight native **pure C + Win32** desktop customization suite for Windows 10/11.
-Zero runtimes, zero Electron, zero WebView—just 9 tiny standalone executables totaling **204.5 KB on disk** and **8.92 MB Working Set RAM**.
+Zero runtimes, zero Electron, zero WebView — just 9 tiny standalone executables totaling **204.5 KB on disk** and **8.92 MB Working Set RAM**.
 
 ![Tiny Space Widgets Preview](assets/preview.jpg)
 
