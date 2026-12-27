@@ -15,6 +15,12 @@
 #define TIMER_TICK   1
 #define MAX_TWINKLES 10
 #define MAX_METEORS  2
+#define CONST_R      165.0f
+#define CONST_SZ     360
+
+static HWND g_constWnd = NULL;
+static POINT g_lastConstPt = { -9999, -9999 };
+static BOOL g_constVisible = FALSE;
 
 typedef struct {
     HWND hwnd;
@@ -201,6 +207,109 @@ static void RenderMeteor(Meteor *m) {
     ReleaseDC(NULL, screenDC);
 }
 
+static void UpdateConstellation(void) {
+    if (!g_constWnd) return;
+    POINT pt;
+    if (!GetCursorPos(&pt)) return;
+    if (pt.x == g_lastConstPt.x && pt.y == g_lastConstPt.y) return;
+    g_lastConstPt = pt;
+
+    // Collect mapped stars within CONST_R of the cursor
+    int idx[STAR_COUNT];
+    float sx[STAR_COUNT], sy[STAR_COUNT], sd[STAR_COUNT];
+    int cnt = 0;
+    for (int i = 0; i < STAR_COUNT; i++) {
+        float px = g_stars[i][0] * (float)g_sw;
+        float py = g_stars[i][1] * (float)g_sh;
+        float dx = px - (float)pt.x;
+        float dy = py - (float)pt.y;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d <= CONST_R) {
+            idx[cnt] = i;
+            sx[cnt] = px;
+            sy[cnt] = py;
+            sd[cnt] = d;
+            cnt++;
+            if (cnt >= 16) break;
+        }
+    }
+
+    if (cnt == 0) {
+        if (g_constVisible) {
+            ShowWindow(g_constWnd, SW_HIDE);
+            g_constVisible = FALSE;
+        }
+        return;
+    }
+
+    int ox = pt.x - CONST_SZ / 2;
+    int oy = pt.y - CONST_SZ / 2;
+
+    HDC screenDC = GetDC(NULL);
+    HDC memDC = CreateCompatibleDC(screenDC);
+    BITMAPINFO bmi = {0};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = CONST_SZ;
+    bmi.bmiHeader.biHeight = -CONST_SZ;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    DWORD *bits = NULL;
+    HBITMAP bmp = CreateDIBSection(screenDC, &bmi, DIB_RGB_COLORS, (void**)&bits, NULL, 0);
+    HBITMAP oldBmp = (HBITMAP)SelectObject(memDC, bmp);
+    ZeroMemory(bits, (size_t)CONST_SZ * (size_t)CONST_SZ * 4);
+
+    float cx = (float)(CONST_SZ / 2);
+    float cy = (float)(CONST_SZ / 2);
+
+    // 1. Hairline links from cursor to nearby stars
+    for (int i = 0; i < cnt; i++) {
+        float lx = sx[i] - (float)ox;
+        float ly = sy[i] - (float)oy;
+        float fade = 1.0f - (sd[i] / CONST_R);
+        fade = fade * sqrtf(fade);
+        DrawAALineBuf(bits, CONST_SZ, CONST_SZ, cx, cy, lx, ly, 185, 226, 255, fade * 0.62f);
+        DrawGlowDotBuf(bits, CONST_SZ, CONST_SZ, lx, ly, 3.6f, 235, 248, 255, fade * 0.85f);
+    }
+
+    // 2. Constellation web links between nearby stars
+    for (int i = 0; i < cnt; i++) {
+        for (int j = i + 1; j < cnt; j++) {
+            float dx = sx[i] - sx[j];
+            float dy = sy[i] - sy[j];
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 165.0f) {
+                float fi = 1.0f - (sd[i] / CONST_R);
+                float fj = 1.0f - (sd[j] / CONST_R);
+                float fd = 1.0f - (d / 165.0f);
+                float a = sqrtf(fi * fj) * fd * 0.72f;
+                if (a > 0.01f) {
+                    DrawAALineBuf(bits, CONST_SZ, CONST_SZ,
+                                sx[i] - (float)ox, sy[i] - (float)oy,
+                                sx[j] - (float)ox, sy[j] - (float)oy,
+                                205, 234, 255, a);
+                }
+            }
+        }
+    }
+
+    POINT ptDst = { ox, oy };
+    POINT ptSrc = { 0, 0 };
+    SIZE winSz = { CONST_SZ, CONST_SZ };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    UpdateLayeredWindow(g_constWnd, screenDC, &ptDst, &winSz, memDC, &ptSrc, 0, &bf, ULW_ALPHA);
+
+    if (!g_constVisible) {
+        SetWindowPos(g_constWnd, NULL, ox, oy, CONST_SZ, CONST_SZ, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        g_constVisible = TRUE;
+    }
+
+    SelectObject(memDC, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(memDC);
+    ReleaseDC(NULL, screenDC);
+}
+
 static LRESULT CALLBACK StarsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_MINIMIZE) return 0;
     if (msg == WM_WINDOWPOSCHANGING) {
@@ -236,6 +345,14 @@ static LRESULT CALLBACK StarsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 } else {
                     RenderMeteor(m);
                 }
+            }
+        }
+        UpdateConstellation();
+        static int trimTick = 0;
+        if (++trimTick >= 300) {
+            trimTick = 0;
+            if (!g_constVisible) {
+                SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
             }
         }
         return 0;
@@ -277,6 +394,9 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmdLine, int nShow) {
         if (g_hProg) SetWindowLongPtrW(g_mt[i].hwnd, GWLP_HWNDPARENT, (LONG_PTR)g_hProg);
         g_mt[i].wait = 20 + rand() % 90;
     }
+    g_constWnd = CreateWindowExW(exStyle, L"TinyStarsWnd", L"TinyConstellation", WS_POPUP, 0, 0, CONST_SZ, CONST_SZ, NULL, NULL, hInst, NULL);
+    if (g_hProg) SetWindowLongPtrW(g_constWnd, GWLP_HWNDPARENT, (LONG_PTR)g_hProg);
+    SetWindowPos(g_constWnd, HWND_BOTTOM, 0, 0, CONST_SZ, CONST_SZ, SWP_NOACTIVATE);
 
     SetTimer(g_tw[0].hwnd, TIMER_TICK, 33, NULL);
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
