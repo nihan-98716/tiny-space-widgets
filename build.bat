@@ -8,6 +8,8 @@ where clang >nul 2>nul && (
     clang -O2 -s -mwindows src\tiny_cal.c -o bin\tiny_cal.exe -luser32 -lgdi32
     clang -O2 -s -mwindows src\tiny_viz.c -o bin\tiny_viz.exe -luser32 -lgdi32 -lole32
     clang -O2 -s -mwindows src\tiny_metrics.c -o bin\tiny_metrics.exe -luser32 -lgdi32
+    clang -O2 -s -mwindows src\tiny_caps.c -o bin\tiny_caps.exe -luser32 -lgdi32
+    clang -O2 -s -mwindows src\tiny_saver.c -o bin\tiny_saver.exe -luser32 -lgdi32
     echo Build complete!
     exit /b 0
 )

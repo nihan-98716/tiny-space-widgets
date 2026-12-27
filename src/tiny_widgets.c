@@ -42,7 +42,6 @@ static wchar_t g_notesPath[MAX_PATH];
 static wchar_t g_notesText[4096];
 
 static HFONT g_fHeader = NULL, g_fText = NULL;
-static NOTIFYICONDATAW g_nid;
 
 // Transparent inline input state
 static BOOL g_adding = FALSE;
@@ -510,6 +509,14 @@ static LRESULT CALLBACK WidgetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 RenderTasks();
             }
             return 0;
+        case WM_SYSCOMMAND:
+            if ((wp & 0xFFF0) == SC_MINIMIZE) return 0;
+            break;
+        case WM_WINDOWPOSCHANGING: {
+            WINDOWPOS *pwp = (WINDOWPOS *)lp;
+            if (!(pwp->flags & SWP_NOZORDER)) pwp->hwndInsertAfter = HWND_BOTTOM;
+            break;
+        }
         case WM_NCRBUTTONUP: ShowContextMenu(hwnd); return 0;
         case WM_MOVE: {
             RECT rc; GetWindowRect(hwnd, &rc);
@@ -517,9 +524,6 @@ static LRESULT CALLBACK WidgetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_EXITSIZEMOVE: SaveConfig(); return 0;
-        case WM_TRAYICON:
-            if (lp == WM_RBUTTONUP) ShowContextMenu(hwnd);
-            return 0;
         case WM_COMMAND:
             switch (LOWORD(wp)) {
                 case IDM_SIZE_UP:
@@ -583,16 +587,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmdLine, int nShow) {
     ApplyZOrder();
     RenderTasks();
 
-    ZeroMemory(&g_nid, sizeof(g_nid));
-    g_nid.cbSize = sizeof(g_nid);
-    g_nid.hWnd = g_hwnd;
-    g_nid.uID = TRAY_ICON_ID;
-    g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-    g_nid.uCallbackMessage = WM_TRAYICON;
-    g_nid.hIcon = LoadIcon(NULL, IDI_APPLICATION);
-    wcscpy(g_nid.szTip, L"Tiny Tasks");
-    Shell_NotifyIconW(NIM_ADD, &g_nid);
-
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
 
     MSG msg;
@@ -601,7 +595,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR cmdLine, int nShow) {
         DispatchMessageW(&msg);
     }
 
-    Shell_NotifyIconW(NIM_DELETE, &g_nid);
     DeleteObject(g_fHeader); DeleteObject(g_fText);
     return 0;
 }

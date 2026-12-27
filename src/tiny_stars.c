@@ -95,7 +95,7 @@ static void ResetTwinkle(Twinkle *t) {
     t->wait = 0;
     int sx = (int)(g_stars[t->starIdx][0] * (float)g_sw) - 6;
     int sy = (int)(g_stars[t->starIdx][1] * (float)g_sh) - 6;
-    SetWindowPos(t->hwnd, HWND_BOTTOM, sx, sy, 12, 12, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(t->hwnd, NULL, sx, sy, 12, 12, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 static void RenderTwinkle(Twinkle *t) {
@@ -150,7 +150,7 @@ static void ResetMeteor(Meteor *m) {
     m->maxAlpha = 0.65f + (float)(rand() % 30) * 0.01f;
     m->wait = 0;
 
-    SetWindowPos(m->hwnd, HWND_BOTTOM, m->x0, m->y0, m->w, m->h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(m->hwnd, NULL, m->x0, m->y0, m->w, m->h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     HWND pet = FindWindowW(L"TinyPetWnd", NULL);
     if (pet) PostMessageW(pet, WM_USER + 78, (WPARAM)ax, (LPARAM)ay);
 }
@@ -202,6 +202,11 @@ static void RenderMeteor(Meteor *m) {
 }
 
 static LRESULT CALLBACK StarsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_SYSCOMMAND && (wp & 0xFFF0) == SC_MINIMIZE) return 0;
+    if (msg == WM_WINDOWPOSCHANGING) {
+        WINDOWPOS *pwp = (WINDOWPOS *)lp;
+        if (!(pwp->flags & SWP_NOZORDER)) pwp->hwndInsertAfter = HWND_BOTTOM;
+    }
     if (msg == WM_TIMER && wp == TIMER_TICK) {
         for (int i = 0; i < MAX_TWINKLES; i++) {
             Twinkle *t = &g_tw[i];

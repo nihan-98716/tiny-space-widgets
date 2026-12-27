@@ -1,7 +1,7 @@
 # Tiny Space Widgets
 
 Ultra-lightweight native **pure C + Win32** desktop customization suite for Windows 10/11.
-Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables totaling **151.5 KB on disk** and **7.44 MB Working Set RAM**.
+Zero runtimes, zero Electron, zero WebView—just 9 tiny standalone executables totaling **ultra-low RAM** and **~0% idle CPU**.
 
 ![Tiny Space Widgets Preview](assets/preview.jpg)
 
@@ -10,8 +10,8 @@ Zero runtimes, zero Electron, zero WebView—just 7 tiny standalone executables 
 tiny-space-widgets/
 ├── bin/                # Ready-to-run native Windows binaries (.exe)
 ├── src/                # Pure C + Win32 source files (.c, .h)
-├── fonts/              # Bundled fonts (Space Grotesk, JetBrains Mono)
-├── assets/             # Wallpaper & preview screenshot
+├── fonts/              # Bundled fonts (Space Grotesk, JetBrains Mono, Orbitron)
+├── assets/             # Wallpaper & preview screenshots
 ├── Install.bat         # One-click install (sets wallpaper + starts + auto-start)
 ├── Uninstall.bat       # Stops all widgets & removes auto-start
 ├── launch_widgets.vbs  # Silent background launcher
@@ -26,7 +26,15 @@ tiny-space-widgets/
 - **`tiny_cal.exe` (Calendar)** — Minimal transparent month grid with today in a centered **SDF cyan circle**, `< / >` month switching, resize, and **Lock Position**.
 - **`tiny_viz.exe` (Audio Visualizer)** — Real **Windows Core Audio (`IAudioMeterInformation`)** live peak-meter equalizer with **Bottom Bars / Mirror Wave** modes and resize.
 - **`tiny_metrics.exe` (System Metrics)** — Live **CPU %**, **GPU % + GPU Temp (°C)** via `nvml.dll`, and **RAM (`used/totalG  %`)** with hairline cyan progress bars and resize.
+- **`tiny_caps.exe` (Caps / Num Lock Slash OSD)** — Razor-sharp diagonal slash animation in `Orbitron` with full-screen background dimming veil, angled framing brackets, kinetic rails, and sparks for **CAPS LOCK** and **NUM LOCK** ON/OFF states.
+- **`tiny_saver.exe` (Meteor Pines ASCII Screensaver)** — Ultra-lightweight pure-C screensaver (**~0.16 MB RAM** when idle, 0% CPU) featuring a fine-resolution pastel Milky Way, drifting meteors, low Alpine horizon peaks, and 3-layer moonlit pine silhouettes. Automatically skips fullscreen games/videos and frees its backbuffer immediately on wake.
 - **`assets/wallpaper.jpg`** — Minimalist space-shuttle wallpaper automatically applied by `Install.bat`.
+
+## Caps / Num Lock Slash OSD Preview
+![Caps Lock and Num Lock Slash OSD Preview](assets/caps_preview.png)
+
+## Meteor Pines ASCII Screensaver Preview
+![Meteor Pines ASCII Screensaver Preview](assets/saver_preview.png)
 
 ## Measured Resource & Battery Footprint
 *(Measured live over a 5-second sample on Windows 11 with all 7 running)*
