@@ -25,6 +25,7 @@ enum {
     IDM_SIZE_UP    = 1003,
     IDM_SIZE_DOWN  = 1004,
     IDM_BLUSH      = 1005,
+    IDM_BOW        = 1006,
     IDM_THEME_BASE = 1100,
     IDM_ALWAYS_TOP = 1200,
     IDM_EXIT       = 1201
@@ -58,6 +59,7 @@ static BOOL g_hoverWave = FALSE;
 static BOOL g_alwaysOnTop = FALSE;
 static BOOL g_sleeping = FALSE;
 static BOOL g_blush = FALSE;
+static BOOL g_bow = FALSE;
 static BOOL g_manualSleep = FALSE;
 static BOOL g_sleepOnLand = FALSE;
 static BOOL g_fsSleep = FALSE;
@@ -86,6 +88,8 @@ static int g_happyTimer = 0;
 static int g_wakeWaveTimer = 0;
 static int g_watchTimer = 0;
 static int g_watchCooldown = 0;
+static int g_floatTimer = 0;
+static int g_stretchTimer = 0;
 static float g_watchX = 0.0f, g_watchY = 0.0f;
 static BOOL g_sitting = FALSE;
 static int g_sitTimer = 0;
@@ -129,6 +133,7 @@ static void InitPaths(void) {
     g_theme = GetPrivateProfileIntW(L"General", L"Theme", 0, g_iniPath);
     if (g_theme < 0 || g_theme > 4) g_theme = 0;
     g_blush = GetPrivateProfileIntW(L"General", L"Blush", 0, g_iniPath) != 0;
+    g_bow = GetPrivateProfileIntW(L"General", L"Bow", 0, g_iniPath) != 0;
     int sp = GetPrivateProfileIntW(L"General", L"ScalePct", 100, g_iniPath);
     if (sp < 70) sp = 70; if (sp > 200) sp = 200;
     g_userScale = (float)sp / 100.0f;
@@ -143,6 +148,8 @@ static void SaveTheme(void) {
     WritePrivateProfileStringW(L"General", L"ScalePct", val, g_iniPath);
     swprintf(val, 16, L"%d", g_blush ? 1 : 0);
     WritePrivateProfileStringW(L"General", L"Blush", val, g_iniPath);
+    swprintf(val, 16, L"%d", g_bow ? 1 : 0);
+    WritePrivateProfileStringW(L"General", L"Bow", val, g_iniPath);
 }
 
 static void SpawnPart(float x, float y, float vx, float vy, float size, BYTE r, BYTE g, BYTE b) {
@@ -274,18 +281,21 @@ static void RenderBot(void) {
 
     float walkBob = (g_onGround && fabsf(g_vx) > 0.3f) ? fabsf(sinf((float)g_frame * 0.35f)) * S(2.4f) : 0.0f;
     float sitDrop = g_sitting ? S(4.5f) : (g_standTimer > 0 ? S(4.5f) * ((float)g_standTimer / 18.0f) : 0.0f);
-    float bodyCY = footY - S(18.0f) * sqY + breathe + sitDrop - walkBob;
-    float headCY = bodyCY - S(22.0f) * sqY;
+    float floatLift = 0.0f;
+    float stretchLift = (g_stretchTimer > 0) ? sinf(((float)g_stretchTimer / 90.0f) * 3.14159265f) : 0.0f;
+    if (stretchLift < 0.0f) stretchLift = 0.0f;
+    float bodyCY = footY - S(18.0f) * sqY + breathe + sitDrop - walkBob - stretchLift * S(2.8f);
+    float headCY = bodyCY - S(22.0f) * sqY - stretchLift * S(1.5f);
 
-    // Legs (dangling swing when sitting, animated walk cycle when moving)
+    // Legs (dangling swing when sitting, animated walk cycle when moving; always attached to body)
     if (g_sitting) {
         float swing = sinf((float)g_frame * 0.14f) * S(3.5f);
-        FillRoundBox(bits, cx - S(8.0f) + swing * 0.4f, footY - S(2.0f) + fabsf(swing) * 0.2f, S(4.0f), S(7.5f), S(3.0f), 0.15f + swing * 0.05f, 45, 55, 72, 1.0f);
-        FillRoundBox(bits, cx + S(8.0f) - swing * 0.4f, footY - S(2.0f) + fabsf(swing) * 0.2f, S(4.0f), S(7.5f), S(3.0f), -0.15f - swing * 0.05f, 45, 55, 72, 1.0f);
+        FillRoundBox(bits, cx - S(8.0f) + swing * 0.4f, footY - S(2.0f) + fabsf(swing) * 0.2f - floatLift, S(4.0f), S(7.5f), S(3.0f), 0.15f + swing * 0.05f, 45, 55, 72, 1.0f);
+        FillRoundBox(bits, cx + S(8.0f) - swing * 0.4f, footY - S(2.0f) + fabsf(swing) * 0.2f - floatLift, S(4.0f), S(7.5f), S(3.0f), -0.15f - swing * 0.05f, 45, 55, 72, 1.0f);
     } else {
         float walkPhase = (g_onGround && fabsf(g_vx) > 0.3f) ? sinf((float)g_frame * 0.35f) * S(4.0f) : 0.0f;
-        FillRoundBox(bits, cx - S(8.0f), footY - S(5.0f) - fmaxf(0, walkPhase), S(4.5f), S(6.0f), S(3.0f), g_tilt * 0.4f, 45, 55, 72, 1.0f);
-        FillRoundBox(bits, cx + S(8.0f), footY - S(5.0f) - fmaxf(0, -walkPhase), S(4.5f), S(6.0f), S(3.0f), g_tilt * 0.4f, 45, 55, 72, 1.0f);
+        FillRoundBox(bits, cx - S(8.0f), footY - S(5.0f) - fmaxf(0, walkPhase) - floatLift - stretchLift * S(1.4f), S(4.5f), S(6.0f), S(3.0f), g_tilt * 0.4f, 45, 55, 72, 1.0f);
+        FillRoundBox(bits, cx + S(8.0f), footY - S(5.0f) - fmaxf(0, -walkPhase) - floatLift - stretchLift * S(1.4f), S(4.5f), S(6.0f), S(3.0f), g_tilt * 0.4f, 45, 55, 72, 1.0f);
     }
 
     // Torso
@@ -293,11 +303,14 @@ static void RenderBot(void) {
     FillRoundBox(bits, cx, bodyCY - S(1.0f), S(14.0f) * sqX, S(10.5f) * sqY, S(5.0f), g_tilt * 0.6f, 71, 85, 105, 0.55f);
     FillCircle(bits, cx, bodyCY, S(3.5f), ar, ag, ab, g_sleeping ? 0.35f : 0.95f);
 
-    // Arms (wave on hover or wake-up; steady while walking)
+    // Arms (wave on hover/wake-up, raise both high when stretching/yawning)
     BOOL waving = g_hoverWave || (g_wakeWaveTimer > 0);
-    float waveAng = waving ? (-1.0f + sinf((float)g_frame * 0.4f) * 0.45f) : (g_tilt + 0.15f);
-    float waveY = waving ? -S(6.0f) : (-breathe * 0.4f);
-    FillRoundBox(bits, cx - S(21.0f) * sqX, bodyCY + breathe * 0.4f, S(3.5f), S(8.0f), S(3.0f), g_tilt - 0.15f, 51, 65, 85, 1.0f);
+    BOOL stretching = (g_stretchTimer > 0);
+    float waveAng = stretching ? (-2.25f * stretchLift) : (waving ? (-1.0f + sinf((float)g_frame * 0.4f) * 0.45f) : (g_tilt + 0.15f));
+    float leftAng = stretching ? (2.25f * stretchLift) : (g_tilt - 0.15f);
+    float armLiftY = stretching ? (-S(10.0f) * stretchLift) : (g_floatTimer > 0 ? -S(2.5f) : 0.0f);
+    float waveY = (waving && !stretching) ? -S(6.0f) : (-breathe * 0.4f + armLiftY);
+    FillRoundBox(bits, cx - S(21.0f) * sqX, bodyCY + breathe * 0.4f + armLiftY, S(3.5f), S(8.0f), S(3.0f), leftAng, 51, 65, 85, 1.0f);
     FillRoundBox(bits, cx + S(21.0f) * sqX, bodyCY + waveY, S(3.5f), S(8.0f), S(3.0f), waveAng, 51, 65, 85, 1.0f);
 
     // Antenna
@@ -356,6 +369,15 @@ static void RenderBot(void) {
         }
     }
 
+    // Optional small pink tilted bow on head
+    if (g_bow) {
+        float bx = cx + S(12.5f), by = headCY - S(14.5f);
+        float bt = g_tilt + 0.35f;
+        FillRoundBox(bits, bx - S(4.2f), by - S(1.0f), S(4.2f), S(2.8f), S(2.0f), bt - 0.3f, 244, 114, 182, 0.96f);
+        FillRoundBox(bits, bx + S(4.2f), by + S(1.2f), S(4.2f), S(2.8f), S(2.0f), bt + 0.3f, 244, 114, 182, 0.96f);
+        FillCircle(bits, bx, by + S(0.1f), S(2.2f), 251, 207, 232, 1.0f);
+    }
+
     POINT ptSrc = {0, 0};
     SIZE sz = {g_w, g_h};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
@@ -384,6 +406,7 @@ static void ShowContextMenu(HWND hwnd) {
     AppendMenuW(menu, MF_STRING, IDM_SIZE_UP, L"Increase Size (+)");
     AppendMenuW(menu, MF_STRING, IDM_SIZE_DOWN, L"Decrease Size (-)");
     AppendMenuW(menu, MF_STRING | (g_blush ? MF_CHECKED : 0), IDM_BLUSH, L"Blush Cheeks");
+    AppendMenuW(menu, MF_STRING | (g_bow ? MF_CHECKED : 0), IDM_BOW, L"Pink Bow");
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, L"Color Theme");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, MF_STRING | (g_alwaysOnTop ? MF_CHECKED : 0), IDM_ALWAYS_TOP, L"Always on Top");
@@ -513,9 +536,16 @@ static void StepPhysics(void) {
                     g_vy = vy;
                     g_vx = (g_targetX - g_px) / tFlight;
                     g_aiTimer = 140;
-                } else if (r < 48) {
-                    g_sitting = TRUE;
-                    g_sitTimer = 180 + rand() % 180; // 3-6 seconds max
+                } else if (r < 48 && tasks && IsWindowVisible(tasks)) {
+                    RECT tr; GetWindowRect(tasks, &tr);
+                    float tTop = (float)(tr.top - g_h + (int)S(14.0f));
+                    if (fabsf(g_py - tTop) < S(18.0f) &&
+                        g_px + g_w * 0.5f >= tr.left && g_px + g_w * 0.5f <= tr.right) {
+                        g_sitting = TRUE;
+                        g_sitTimer = 180 + rand() % 180; // 3-6 seconds max (TASKS widget only)
+                    } else {
+                        g_aiTimer = 60 + rand() % 60;
+                    }
                 } else if (r < 80) {
                     g_targetX = minX + (float)(rand() % (int)fmaxf(1.0f, maxX - minX));
                     g_aiTimer = 90 + rand() % 120;
@@ -589,6 +619,14 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             }
             return 0;
+        case WM_SYSCOMMAND:
+            if ((wp & 0xFFF0) == SC_MINIMIZE) return 0;
+            break;
+        case WM_WINDOWPOSCHANGING: {
+            WINDOWPOS *pwp = (WINDOWPOS *)lp;
+            if (!(pwp->flags & SWP_NOZORDER)) pwp->hwndInsertAfter = HWND_BOTTOM;
+            break;
+        }
         case WM_RBUTTONUP: ShowContextMenu(hwnd); return 0;
         case WM_TIMER:
             if (wp == TIMER_TICK) {
@@ -633,6 +671,48 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_wakeWaveTimer > 0) g_wakeWaveTimer--;
                 if (g_watchTimer > 0) g_watchTimer--;
                 if (g_watchCooldown > 0) g_watchCooldown--;
+                if (g_floatTimer > 0) {
+                    g_floatTimer--;
+                    // Real Zero-G jetpack travel within lower 1/3 of screen
+                    RECT fwa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &fwa, 0);
+                    float floorY = (float)(fwa.bottom - g_h);
+                    float minFloatY = floorY - (float)(fwa.bottom - fwa.top) * 0.30f;
+                    float targetY = floorY - (float)(fwa.bottom - fwa.top) * (0.14f + 0.10f * sinf((float)g_frame * 0.045f));
+                    if (targetY < minFloatY) targetY = minFloatY;
+                    g_py += (targetY - g_py) * 0.055f;
+                    g_vy = 0.0f;
+                    g_onGround = FALSE;
+                    // Gentle jetpack horizontal cruise
+                    float dx = g_targetX - g_px;
+                    if (fabsf(dx) > 12.0f) {
+                        g_vx += ((dx > 0 ? 2.2f : -2.2f) * g_dpiScale - g_vx) * 0.06f;
+                    } else {
+                        g_targetX = (float)(fwa.left + 80 + rand() % (fwa.right - fwa.left - 160));
+                    }
+                    g_px += g_vx;
+                    if (g_px < fwa.left) { g_px = (float)fwa.left; g_vx = -g_vx * 0.5f; }
+                    if (g_px > fwa.right - g_w) { g_px = (float)(fwa.right - g_w); g_vx = -g_vx * 0.5f; }
+                    SetWindowPos(hwnd, NULL, (int)g_px, (int)g_py, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    // Jetpack exhaust sparks
+                    if ((g_frame % 2) == 0) {
+                        BYTE ar = g_themes[g_theme][0], ag = g_themes[g_theme][1], ab = g_themes[g_theme][2];
+                        SpawnPart(g_w * 0.5f - S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
+                        SpawnPart(g_w * 0.5f + S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
+                    }
+                }
+                if (g_stretchTimer > 0) g_stretchTimer--;
+                if (g_onGround && !g_dragging && !g_sleeping && !g_sitting &&
+                    g_floatTimer == 0 && g_stretchTimer == 0 && g_happyTimer == 0 &&
+                    g_wakeWaveTimer == 0 && g_watchTimer == 0 && fabsf(g_vx) < 2.2f) {
+                    int roll = rand() % 420;
+                    if (roll == 0) {
+                        RECT fwa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &fwa, 0);
+                        g_targetX = (float)(fwa.left + 80 + rand() % (fwa.right - fwa.left - 160));
+                        g_floatTimer = 220 + rand() % 140; // ~3.7–6s random Zero-G jetpack cruise
+                    } else if (roll == 1) {
+                        g_stretchTimer = 90;      // ~1.5s stretch & yawn
+                    }
+                }
                 POINT cur; GetCursorPos(&cur);
                 float hdx = (float)cur.x - (g_px + g_w * 0.5f);
                 float hdy = (float)cur.y - (g_py + g_h * 0.5f);
@@ -696,6 +776,7 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else if (cmd == IDM_SIZE_UP) { if (g_userScale < 2.0f) g_userScale += 0.15f; UpdatePetSize(); SaveTheme(); }
             else if (cmd == IDM_SIZE_DOWN) { if (g_userScale > 0.7f) g_userScale -= 0.15f; UpdatePetSize(); SaveTheme(); }
             else if (cmd == IDM_BLUSH) { g_blush = !g_blush; SaveTheme(); }
+            else if (cmd == IDM_BOW) { g_bow = !g_bow; SaveTheme(); }
             else if (cmd == IDM_ALWAYS_TOP) { g_alwaysOnTop = !g_alwaysOnTop; ApplyZOrder(); }
             else if (cmd == IDM_EXIT) PostQuitMessage(0);
             return 0;
