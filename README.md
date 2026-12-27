@@ -1,7 +1,7 @@
 # Tiny Space Widgets
 
 Ultra-lightweight native **pure C + Win32** desktop customization suite for Windows 10/11.
-Zero runtimes, zero Electron, zero WebView—just 9 tiny standalone executables totaling **204.0 KB on disk** and **20.20 MB Working Set RAM**.
+Zero runtimes, zero Electron, zero WebView—just 9 tiny standalone executables totaling **204.5 KB on disk** and **8.92 MB Working Set RAM**.
 
 ![Tiny Space Widgets Preview](assets/preview.jpg)
 
@@ -48,9 +48,9 @@ tiny-space-widgets/
 | `tiny_cal.exe` (Calendar) | `0.59 MB` | `2.03 MB` | `0.00%` | 5 | 137 | `20.5 KB` |
 | `tiny_viz.exe` (Visualizer) | `1.20 MB` | `2.25 MB` | `0.31%` | 5 | 182 | `16.5 KB` |
 | `tiny_metrics.exe` (System Metrics) | `1.32 MB` | `21.32 MB` | `0.00%` | 5 | 162 | `18.5 KB` |
-| `tiny_caps.exe` (Caps/Num Lock OSD) | `11.71 MB` | `2.40 MB` | `0.00%` | 2 | 141 | `22.5 KB` |
+| `tiny_caps.exe` (Caps/Num Lock OSD) | `0.43 MB` | `2.29 MB` | `0.00%` | 5 | 132 | `23.0 KB` |
 | `tiny_saver.exe` (ASCII Screensaver) | `0.58 MB` | `2.84 MB` | `0.00%` | 2 | 162 | `28.0 KB` |
-| **Total** | **`20.20 MB`** | **`38.87 MB`** | **`3.12%`** | **39** | **1,330** | **`204.0 KB`** |
+| **Total** | **`8.92 MB`** | **`38.76 MB`** | **`3.12%`** | **42** | **1,321** | **`204.5 KB`** |
 
 > **Battery impact:** Negligible — near-zero idle CPU, zero GPU/3D rendering, zero disk or network polling. *(Most of `tiny_metrics.exe`'s private memory is NVIDIA's `nvml.dll` driver mapping.)*
 
