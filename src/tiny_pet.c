@@ -90,6 +90,9 @@ static int g_watchTimer = 0;
 static int g_watchCooldown = 0;
 static int g_floatTimer = 0;
 static int g_stretchTimer = 0;
+static int g_sleepDelay = 0;
+static int g_blearyTimer = 0;
+static float g_sleepOffX = -1.0f;
 static float g_watchX = 0.0f, g_watchY = 0.0f;
 static BOOL g_sitting = FALSE;
 static int g_sitTimer = 0;
@@ -339,6 +342,12 @@ static void RenderBot(void) {
     } else if (g_happyTimer > 0) {
         FillRoundBox(bits, cx - S(6.5f), headCY - S(0.2f), S(3.8f), S(1.2f), S(1.0f), -0.4f, ar, ag, ab, 1.0f);
         FillRoundBox(bits, cx + S(6.5f), headCY - S(0.2f), S(3.8f), S(1.2f), S(1.0f),  0.4f, ar, ag, ab, 1.0f);
+    } else if (g_sleeping && g_blearyTimer > 0) {
+        // Blearily half-open eyes then slowly close back to sleep
+        float bt = sinf(((float)g_blearyTimer / 80.0f) * 3.14159265f);
+        float eh = S(1.1f + bt * 1.9f);
+        FillRoundBox(bits, cx - S(6.5f), headCY + S(1.0f), S(4.0f), eh, eh, g_tilt, ar, ag, ab, 0.72f + bt * 0.2f);
+        FillRoundBox(bits, cx + S(6.5f), headCY + S(1.0f), S(4.0f), eh, eh, g_tilt, ar, ag, ab, 0.72f + bt * 0.2f);
     } else if (g_sleeping || g_blink > 0) {
         FillRoundBox(bits, cx - S(6.5f), headCY + S(1.0f), S(4.2f), S(1.1f), S(1.0f), g_tilt, ar, ag, ab, 0.8f);
         FillRoundBox(bits, cx + S(6.5f), headCY + S(1.0f), S(4.2f), S(1.1f), S(1.0f), g_tilt, ar, ag, ab, 0.8f);
@@ -376,6 +385,25 @@ static void RenderBot(void) {
         FillRoundBox(bits, bx - S(4.2f), by - S(1.0f), S(4.2f), S(2.8f), S(2.0f), bt - 0.3f, 244, 114, 182, 0.96f);
         FillRoundBox(bits, bx + S(4.2f), by + S(1.2f), S(4.2f), S(2.8f), S(2.0f), bt + 0.3f, 244, 114, 182, 0.96f);
         FillCircle(bits, bx, by + S(0.1f), S(2.2f), 251, 207, 232, 1.0f);
+    }
+
+    // 3 tiny floating "z"s rising gently AFTER eyes close while sleeping (pause while bleary)
+    if (g_sleeping && g_sleepDelay > 45 && g_blearyTimer == 0) {
+        float fadeIn = (float)(g_sleepDelay - 45) / 45.0f;
+        if (fadeIn > 1.0f) fadeIn = 1.0f;
+        for (int i = 0; i < 3; i++) {
+            float phase = fmodf(((float)(g_sleepDelay - 45) * 0.012f) + (float)i * 0.333f, 1.0f);
+            float a = sinf(phase * 3.14159265f) * 0.88f * fadeIn;
+            if (a < 0.05f) continue;
+            float zx = cx + S(13.0f) + phase * S(10.0f) + sinf(phase * 6.28f + (float)i) * S(1.6f);
+            float zy = headCY - S(14.0f) - phase * S(24.0f);
+            float sz = S(2.2f + phase * 1.4f);
+            float th = S(0.75f);
+            // Tiny Z: top bar, diagonal, bottom bar
+            FillRoundBox(bits, zx, zy - sz, sz, th, th, 0.0f, ar, ag, ab, a);
+            FillRoundBox(bits, zx, zy, sz * 1.25f, th, th, -0.78f, ar, ag, ab, a);
+            FillRoundBox(bits, zx, zy + sz, sz, th, th, 0.0f, ar, ag, ab, a);
+        }
     }
 
     POINT ptSrc = {0, 0};
@@ -484,7 +512,7 @@ static void StepPhysics(void) {
             } else {
                 g_vy = 0.0f;
                 g_onGround = TRUE;
-                if (g_sleepOnLand) {
+                if (g_sleepOnLand && !g_floatTimer) {
                     g_sleepOnLand = FALSE;
                     g_sleeping = TRUE;
                     g_sitting = TRUE;
@@ -571,6 +599,10 @@ static void StepPhysics(void) {
 static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_LBUTTONDBLCLK: {
+            if (g_sleeping) {
+                g_blearyTimer = 80; // blearily half-open eyes then drift back to sleep (no jump)
+                return 0;
+            }
             g_happyTimer = 55;
             g_vy = -9.0f * g_dpiScale;
             g_squash = 0.8f;
@@ -581,6 +613,16 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_LBUTTONDOWN: {
+            if (g_sleeping || g_sleepOnLand) {
+                g_sleeping = FALSE;
+                g_manualSleep = FALSE;
+                g_sleepOnLand = FALSE;
+                g_sitting = FALSE;
+                g_sleepDelay = 0;
+                g_blearyTimer = 0;
+                g_floatTimer = 0;
+                g_wakeWaveTimer = 35;
+            }
             g_dragging = TRUE;
             SetCapture(hwnd);
             POINT cur; GetCursorPos(&cur);
@@ -671,33 +713,100 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_wakeWaveTimer > 0) g_wakeWaveTimer--;
                 if (g_watchTimer > 0) g_watchTimer--;
                 if (g_watchCooldown > 0) g_watchCooldown--;
+                if (g_sleeping) { if (g_sleepDelay < 100000) g_sleepDelay++; }
+                else g_sleepDelay = 0;
+                if (g_sleeping && !g_dragging && !g_fsSleep) {
+                    HWND tw = FindWindowW(L"TinyTasksWnd", NULL);
+                    if (tw && IsWindowVisible(tw)) {
+                        RECT tr; GetWindowRect(tw, &tr);
+                        float tTop = (float)(tr.top - g_h + (int)S(14.0f));
+                        float midX = g_px + g_w * 0.5f;
+                        if (fabsf(g_py - tTop) > S(28.0f) || midX < tr.left - S(16.0f) || midX > tr.right + S(16.0f)) {
+                            g_sleeping = FALSE;
+                            g_manualSleep = FALSE;
+                            g_sitting = FALSE;
+                            g_sleepDelay = 0;
+                            g_blearyTimer = 0;
+                            g_onGround = FALSE;
+                            g_wakeWaveTimer = 40;
+                        }
+                    }
+                }
+                if (g_blearyTimer > 0) g_blearyTimer--;
+                // Keep robot above other desktop widgets (TASKS) while still behind normal app windows
+                if ((g_frame % 30) == 0 && !g_dragging) {
+                    HWND tw = FindWindowW(L"TinyTasksWnd", NULL);
+                    if (tw && IsWindowVisible(tw)) {
+                        HWND walk = GetWindow(g_hwnd, GW_HWNDPREV);
+                        while (walk) {
+                            if (walk == tw) {
+                                HWND above = GetWindow(tw, GW_HWNDPREV);
+                                if (above) SetWindowPos(g_hwnd, above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                                break;
+                            }
+                            walk = GetWindow(walk, GW_HWNDPREV);
+                        }
+                    }
+                }
                 if (g_floatTimer > 0) {
                     g_floatTimer--;
-                    // Real Zero-G jetpack travel within lower 1/3 of screen
                     RECT fwa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &fwa, 0);
                     float floorY = (float)(fwa.bottom - g_h);
-                    float minFloatY = floorY - (float)(fwa.bottom - fwa.top) * 0.30f;
                     float targetY = floorY - (float)(fwa.bottom - fwa.top) * (0.14f + 0.10f * sinf((float)g_frame * 0.045f));
+                    float minFloatY = floorY - (float)(fwa.bottom - fwa.top) * 0.30f;
                     if (targetY < minFloatY) targetY = minFloatY;
-                    g_py += (targetY - g_py) * 0.055f;
-                    g_vy = 0.0f;
-                    g_onGround = FALSE;
-                    // Gentle jetpack horizontal cruise
-                    float dx = g_targetX - g_px;
-                    if (fabsf(dx) > 12.0f) {
-                        g_vx += ((dx > 0 ? 2.2f : -2.2f) * g_dpiScale - g_vx) * 0.06f;
-                    } else {
-                        g_targetX = (float)(fwa.left + 80 + rand() % (fwa.right - fwa.left - 160));
+
+                    if (g_sleepOnLand) {
+                        HWND tasks = FindWindowW(L"TinyTasksWnd", NULL);
+                        if (tasks && IsWindowVisible(tasks)) {
+                            RECT tr; GetWindowRect(tasks, &tr);
+                            float span = (float)(tr.right - tr.left - g_w);
+                            if (g_sleepOffX < 0.0f) {
+                                g_sleepOffX = (span > 16.0f) ? (8.0f + (float)(rand() % (int)(span - 16.0f))) : (span * 0.5f);
+                            }
+                            g_targetX = (float)tr.left + g_sleepOffX;
+                            targetY = (float)(tr.top - g_h + (int)S(14.0f));
+                            float ddx = g_targetX - g_px;
+                            float ddy = targetY - g_py;
+                            if (fabsf(ddx) < 12.0f && fabsf(ddy) < 12.0f) {
+                                g_px = g_targetX;
+                                g_py = targetY;
+                                g_vx = 0.0f; g_vy = 0.0f;
+                                g_floatTimer = 0;
+                                g_sleepOnLand = FALSE;
+                                g_sleepOffX = -1.0f;
+                                g_onGround = TRUE;
+                                g_sitting = TRUE;
+                                g_sleeping = TRUE;
+                                g_sitTimer = 999999;
+                            } else {
+                                if (g_floatTimer < 2) g_floatTimer = 2; // keep flying until arrived!
+                            }
+                        }
                     }
-                    g_px += g_vx;
-                    if (g_px < fwa.left) { g_px = (float)fwa.left; g_vx = -g_vx * 0.5f; }
-                    if (g_px > fwa.right - g_w) { g_px = (float)(fwa.right - g_w); g_vx = -g_vx * 0.5f; }
-                    SetWindowPos(hwnd, NULL, (int)g_px, (int)g_py, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-                    // Jetpack exhaust sparks
-                    if ((g_frame % 2) == 0) {
-                        BYTE ar = g_themes[g_theme][0], ag = g_themes[g_theme][1], ab = g_themes[g_theme][2];
-                        SpawnPart(g_w * 0.5f - S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
-                        SpawnPart(g_w * 0.5f + S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
+
+                    if (g_floatTimer > 0) {
+                        g_py += (targetY - g_py) * (g_sleepOnLand ? 0.08f : 0.055f);
+                        g_vy = 0.0f;
+                        g_onGround = FALSE;
+                        float dx = g_targetX - g_px;
+                        if (fabsf(dx) > 10.0f) {
+                            float spd = g_sleepOnLand ? 3.8f : 2.2f;
+                            g_vx += ((dx > 0 ? spd : -spd) * g_dpiScale - g_vx) * 0.08f;
+                        } else if (!g_sleepOnLand) {
+                            g_targetX = (float)(fwa.left + 80 + rand() % (fwa.right - fwa.left - 160));
+                        } else {
+                            g_vx *= 0.7f;
+                        }
+                        g_px += g_vx;
+                        if (g_px < fwa.left) { g_px = (float)fwa.left; g_vx = -g_vx * 0.5f; }
+                        if (g_px > fwa.right - g_w) { g_px = (float)(fwa.right - g_w); g_vx = -g_vx * 0.5f; }
+                        SetWindowPos(hwnd, NULL, (int)g_px, (int)g_py, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                        if ((g_frame % 2) == 0) {
+                            BYTE ar = g_themes[g_theme][0], ag = g_themes[g_theme][1], ab = g_themes[g_theme][2];
+                            SpawnPart(g_w * 0.5f - S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
+                            SpawnPart(g_w * 0.5f + S(6.0f), g_h - S(14.0f), ((rand() % 10) - 5) * 0.18f, 1.8f * g_dpiScale, S(2.8f), ar, ag, ab);
+                        }
                     }
                 }
                 if (g_stretchTimer > 0) g_stretchTimer--;
@@ -749,16 +858,16 @@ static LRESULT CALLBACK PetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         RECT tr; GetWindowRect(tasks, &tr);
                         float tTop = (float)(tr.top - g_h + (int)S(14.0f));
                         g_targetX = (float)(tr.left + (tr.right - tr.left) / 2 - g_w / 2);
-                        float grav = 0.72f * g_dpiScale;
-                        float hNeed = fmaxf(80.0f * g_dpiScale, (g_py - tTop) + 55.0f * g_dpiScale);
-                        float vy = -sqrtf(2.0f * grav * hNeed);
-                        float tFlight = (-vy + sqrtf(fmaxf(0.0f, vy*vy + 2.0f * grav * (tTop - g_py)))) / grav;
-                        if (tFlight < 10.0f) tFlight = 20.0f;
-                        g_vy = vy;
-                        g_vx = (g_targetX - g_px) / tFlight;
-                        g_sitting = FALSE;
-                        g_onGround = FALSE;
-                        g_sleepOnLand = TRUE;
+                        if (tasks && IsWindowVisible(tasks)) {
+                            RECT tr; GetWindowRect(tasks, &tr);
+                            float span = (float)(tr.right - tr.left - g_w);
+                            g_sleepOffX = (span > 16.0f) ? (8.0f + (float)(rand() % (int)(span - 16.0f))) : (span * 0.5f);
+                            g_targetX = (float)tr.left + g_sleepOffX;
+                            g_floatTimer = 95;
+                            g_sleepOnLand = TRUE;
+                            g_sitting = FALSE;
+                            g_onGround = FALSE;
+                        }
                     } else {
                         g_sleeping = TRUE;
                         g_sitting = TRUE;
